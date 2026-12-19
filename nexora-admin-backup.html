@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https: http://localhost:* http://127.0.0.1:*; img-src data:; base-uri 'none'; form-action 'none'">
+<title>NEXORA Admin (backup)</title>
+<script>
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem('nexoraAdminTheme'); } catch (e) {}
+  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel2: #eef0f4; --line: #dde1e8; --line2: #c4cad5;
+  --text: #181c23; --dim: #56606e; --faint: #7d8693;
+  --accent: #2563eb; --accent-h: #1d4ed8; --on-accent: #ffffff;
+  --good: #16964a; --warn: #a96f00; --bad: #d62828; --bad-bg: #fde8e8; --good-bg: #e3f5ea; --warn-bg: #fbf0d9;
+  --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --panel: #1a1d23; --panel2: #21252c; --line: #2d323b; --line2: #424955;
+  --text: #ebeef3; --dim: #969eaa; --faint: #707884;
+  --accent: #3b82f6; --accent-h: #60a5fa; --on-accent: #ffffff;
+  --good: #34c778; --warn: #eaa832; --bad: #ef5350; --bad-bg: #3a1e21; --good-bg: #17301f; --warn-bg: #36290f;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.bar { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.brand { font-weight: 600; font-size: 16px; letter-spacing: .2px; }
+.brand small { font-weight: 400; color: var(--dim); margin-left: 8px; font-size: 13px; }
+.grow { flex: 1; }
+.status { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+.dot.on { background: var(--good); }
+
+.btn { border: 1px solid var(--line2); background: var(--panel); border-radius: 8px; padding: 7px 14px; cursor: pointer; transition: background .12s, border-color .12s; }
+.btn:hover { background: var(--panel2); border-color: var(--faint); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-h); border-color: var(--accent-h); }
+.btn.danger { color: var(--bad); border-color: var(--bad); }
+.btn.danger:hover { background: var(--bad-bg); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 60px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; cursor: pointer; color: var(--dim); white-space: nowrap; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.card + .card { margin-top: 16px; }
+h2 { font-size: 17px; margin: 0 0 4px; }
+.sub { color: var(--dim); margin: 0 0 16px; max-width: 70ch; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 4px; }
+input[type="text"], input[type="password"], input[type="number"], select { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; }
+input:focus, select:focus { border-color: var(--accent); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin: 0; }
+.msg { margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: var(--panel2); color: var(--text); display: none; }
+.msg.show { display: block; }
+.msg.bad { background: var(--bad-bg); color: var(--bad); }
+.msg.good { background: var(--good-bg); color: var(--good); }
+
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar input[type="text"] { max-width: 280px; }
+.toolbar select { width: auto; }
+.count { color: var(--dim); margin-left: auto; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; min-width: 860px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 600; color: var(--dim); font-size: 13px; background: var(--panel2); position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+td.keycell { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+td.actions { white-space: nowrap; text-align: right; }
+td.actions .btn { margin-left: 4px; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel2); color: var(--dim); }
+.badge.active { background: var(--good-bg); color: var(--good); }
+.badge.revoked { background: var(--bad-bg); color: var(--bad); }
+.badge.expired { background: var(--warn-bg); color: var(--warn); }
+.muted { color: var(--faint); }
+.empty { padding: 34px 20px; text-align: center; color: var(--dim); }
+.empty .btn { margin-top: 10px; }
+
+.created { margin-top: 16px; }
+.created li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.created ul { list-style: none; padding: 0; margin: 8px 0 0; }
+
+.eprow { display: grid; grid-template-columns: 110px 110px 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
+.eprow span { color: var(--dim); }
+.log-item { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: var(--panel); }
+.log-item summary { cursor: pointer; padding: 9px 12px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.log-item summary .s-ok { color: var(--good); font-weight: 600; }
+.log-item summary .s-bad { color: var(--bad); font-weight: 600; }
+.log-item pre { margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--dim); }
+
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 20; }
+#toast.show { opacity: 1; }
+.hidden { display: none !important; }
+@media (max-width: 640px) {
+  header.bar { padding: 10px 14px; flex-wrap: wrap; }
+  main { padding: 14px 14px 50px; }
+  .eprow { grid-template-columns: 1fr 1fr; }
+  .eprow span { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">NEXORA Admin<small>backup panel</small></div>
+  <div class="grow"></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></div>
+  <button class="btn small" id="btnTheme" type="button">Switch theme</button>
+  <button class="btn small hidden" id="btnDisconnect" type="button">Disconnect</button>
+</header>
+
+<main>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-tab="keys" aria-selected="true">Keys</button>
+    <button class="tab" role="tab" data-tab="new" aria-selected="false">New key</button>
+    <button class="tab" role="tab" data-tab="conn" aria-selected="false">Connection</button>
+    <button class="tab" role="tab" data-tab="log" aria-selected="false">Activity</button>
+  </nav>
+
+  <!-- Keys -->
+  <section id="view-keys">
+    <div class="toolbar">
+      <input type="text" id="search" placeholder="Search key, owner or device" aria-label="Search keys" autocomplete="off">
+      <select id="filter" aria-label="Filter keys">
+        <option value="all">All keys</option>
+        <option value="active">Active</option>
+        <option value="license">License</option>
+        <option value="trial">Trial</option>
+        <option value="revoked">Revoked</option>
+        <option value="expired">Expired</option>
+        <option value="unbound">Not bound to a device</option>
+      </select>
+      <button class="btn" id="btnRefresh" type="button">Refresh</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="table-wrap" id="tableWrap"></div>
+  </section>
+
+  <!-- New key -->
+  <section id="view-new" class="hidden">
+    <div class="card">
+      <h2>Create keys</h2>
+      <p class="sub">Keys are created on your admin server. NEXORA checks them through the same server, so a key made here works in the app.</p>
+      <div class="grid">
+        <div><label for="nType">Key type</label>
+          <select id="nType"><option value="license">License</option><option value="trial">Trial</option></select></div>
+        <div><label for="nOwner">Owner name</label>
+          <input type="text" id="nOwner" placeholder="Who is this key for?" autocomplete="off"></div>
+        <div><label for="nDays">Valid for</label>
+          <select id="nDays">
+            <option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option>
+            <option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option>
+            <option value="0">Lifetime (license only)</option>
+          </select></div>
+        <div><label for="nQty">How many</label>
+          <input type="number" id="nQty" min="1" max="20" value="1"></div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" id="btnCreate" type="button">Create keys</button>
+      </div>
+      <div class="msg" id="newMsg" role="status"></div>
+      <div class="created hidden" id="created">
+        <div class="row"><strong>New keys</strong><button class="btn small" id="btnCopyAll" type="button">Copy all</button></div>
+        <ul id="createdList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Connection -->
+  <section id="view-conn" class="hidden">
+    <div class="card">
+      <h2>Connect to your admin server</h2>
+      <p class="sub">This page only stores your server address in this browser. Your admin token stays in memory (or in this tab if you tick the box) and is never saved to GitHub.</p>
+      <div class="grid">
+        <div style="grid-column: 1 / -1"><label for="cBase">Server address (https)</label>
+          <input type="text" id="cBase" placeholder="https://your-admin-api.example.com" autocomplete="off" spellcheck="false"></div>
+        <div style="grid-column: 1 / -1"><label for="cToken">Admin token</label>
+          <input type="password" id="cToken" placeholder="Paste your admin token" autocomplete="off"></div>
+        <div><label for="cHeader">Token header</label><input type="text" id="cHeader" autocomplete="off" spellcheck="false"></div>
+        <div><label for="cScheme">Token prefix</label><input type="text" id="cScheme" autocomplete="off" spellcheck="false" placeholder="Bearer "></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label class="check"><input type="checkbox" id="cRemember"> Keep the token for this browser tab</label>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" id="btnConnect" type="button">Save and connect</button>
+        <button class="btn" id="btnSave" type="button">Save settings only</button>
+      </div>
+      <div class="msg" id="connMsg" role="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Server routes</h2>
+      <p class="sub">Match these to the routes your admin server really uses. <code>{key}</code> is replaced with the license key. Check the Activity tab if something fails: it shows the exact request and the server's answer.</p>
+      <div id="routes"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnReset" type="button">Reset routes to defaults</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Activity -->
+  <section id="view-log" class="hidden">
+    <div class="row" style="margin-bottom:12px">
+      <p class="sub" style="margin:0">Requests made by this page. Tokens are never shown.</p>
+      <div class="grow"></div>
+      <button class="btn small" id="btnClearLog" type="button">Clear</button>
+    </div>
+    <div id="logList"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* PURE-START */
+  var ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  function randomChars(n) {
+    var out = '';
+    var limit = 256 - (256 % ALPHABET.length);
+    while (out.length < n) {
+      var buf = new Uint8Array(n * 2);
+      (window.crypto || window.msCrypto).getRandomValues(buf);
+      for (var i = 0; i < buf.length && out.length < n; i++) {
+        if (buf[i] < limit) out += ALPHABET.charAt(buf[i] % ALPHABET.length);
+      }
+    }
+    return out;
+  }
+
+  function genKey(type) {
+    var groups = type === 'trial' ? 3 : 4;
+    var parts = [];
+    for (var g = 0; g < groups; g++) parts.push(randomChars(4));
+    return (type === 'trial' ? 'NX-TRIAL-' : 'NX-') + parts.join('-');
+  }
+
+  function extractList(json) {
+    if (!json) return [];
+    if (Array.isArray(json)) return json;
+    var candidates = ['keys', 'licenses', 'data', 'items', 'results'];
+    for (var i = 0; i < candidates.length; i++) {
+      var v = json[candidates[i]];
+      if (Array.isArray(v)) return v;
+      if (v && typeof v === 'object') json = v;
+    }
+    // an object keyed by license key
+    var list = [];
+    Object.keys(json).forEach(function (k) {
+      var v = json[k];
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        if (!v.key && !v.licenseKey) { var c = {}; for (var p in v) c[p] = v[p]; c.key = k; v = c; }
+        list.push(v);
+      }
+    });
+    return list;
+  }
+
+  function normalize(o) {
+    var key = String(o.key || o.licenseKey || o.id || '');
+    var type = String(o.type || o.keyType || (key.indexOf('NX-TRIAL-') === 0 ? 'trial' : 'license')).toLowerCase();
+    var status = String(o.status || '').toLowerCase();
+    var revoked = o.revoked === true || o.deleted === true || status === 'revoked';
+    var expires = o.expiresAt || o.expires || o.expiry || null;
+    var expDate = expires ? new Date(expires) : null;
+    if (expDate && isNaN(expDate.getTime())) expDate = null;
+    var expired = !!(expDate && expDate.getTime() < Date.now());
+    var lifetime = o.lifetime === true || (!expDate && type === 'license');
+    return {
+      key: key,
+      owner: String(o.owner || o.name || o.user || ''),
+      type: type === 'trial' ? 'trial' : 'license',
+      revoked: revoked,
+      expired: expired && !revoked,
+      device: String(o.deviceId || o.device || o.boundDevice || ''),
+      expires: expDate,
+      lifetime: lifetime,
+      created: o.createdAt || o.created || null
+    };
+  }
+
+  function statusOf(k) { return k.revoked ? 'revoked' : (k.expired ? 'expired' : 'active'); }
+
+  function matches(k, q, filter) {
+    if (q) {
+      var hay = (k.key + ' ' + k.owner + ' ' + k.device).toLowerCase();
+      if (hay.indexOf(q.toLowerCase()) < 0) return false;
+    }
+    switch (filter) {
+      case 'active': return statusOf(k) === 'active';
+      case 'revoked': return k.revoked;
+      case 'expired': return k.expired;
+      case 'license': return k.type === 'license';
+      case 'trial': return k.type === 'trial';
+      case 'unbound': return !k.device;
+      default: return true;
+    }
+  }
+
+  function buildPath(template, key) {
+    return String(template || '').replace(/\{key\}/g, encodeURIComponent(key || ''));
+  }
+
+  function isAllowedBase(url) {
+    return /^https:\/\/[^\s/]+/i.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+  }
+  /* PURE-END */
+
+  var DEFAULTS = {
+    base: 'https://nexora-admin-api.creyyllaguno.workers.dev',
+    authHeader: 'Authorization',
+    authScheme: 'Bearer ',
+    routes: {
+      list:    { label: 'List keys',    method: 'GET',    path: '/api/admin/keys' },
+      create:  { label: 'Create key',   method: 'POST',   path: '/api/admin/keys' },
+      revoke:  { label: 'Revoke key',   method: 'POST',   path: '/api/admin/keys/{key}/revoke' },
+      restore: { label: 'Restore key',  method: 'POST',   path: '/api/admin/keys/{key}/restore' },
+      unbind:  { label: 'Unbind device', method: 'POST',  path: '/api/admin/keys/{key}/unbind' },
+      remove:  { label: 'Delete key',   method: 'DELETE', path: '/api/admin/keys/{key}' }
+    }
+  };
+  var ROUTE_ORDER = ['list', 'create', 'revoke', 'restore', 'unbind', 'remove'];
+  var METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+  var cfg = loadCfg();
+  var token = '';
+  var connected = false;
+  var keys = [];
+  var logs = [];
+  var lastCreated = [];
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      if (k === 'class') n.className = props[k];
+      else if (k === 'text') n.textContent = props[k];
+      else if (k === 'on') Object.keys(props.on).forEach(function (ev) { n.addEventListener(ev, props.on[ev]); });
+      else n.setAttribute(k, props[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function loadCfg() {
+    var c = clone(DEFAULTS);
+    try {
+      var raw = localStorage.getItem('nexoraAdminCfg');
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (typeof s.base === 'string') c.base = s.base;
+        if (typeof s.authHeader === 'string' && s.authHeader) c.authHeader = s.authHeader;
+        if (typeof s.authScheme === 'string') c.authScheme = s.authScheme;
+        if (s.routes) ROUTE_ORDER.forEach(function (r) {
+          if (s.routes[r]) {
+            if (METHODS.indexOf(s.routes[r].method) >= 0) c.routes[r].method = s.routes[r].method;
+            if (typeof s.routes[r].path === 'string' && s.routes[r].path) c.routes[r].path = s.routes[r].path;
+          }
+        });
+      }
+    } catch (e) {}
+    return c;
+  }
+
+  function saveCfg() {
+    try { localStorage.setItem('nexoraAdminCfg', JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  function showMsg(id, text, kind) {
+    var m = $(id);
+    m.textContent = text || '';
+    m.className = 'msg' + (text ? ' show' : '') + (kind ? ' ' + kind : '');
+  }
+
+  function copyText(text) {
+    function fallback() {
+      var ta = el('textarea', { style: 'position:fixed;left:-9999px' });
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Copy failed'); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, fallback);
+    } else fallback();
+  }
+
+  function fmtDate(d) {
+    if (!d) return '';
+    try { return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+
+  // ---------------------------------------------------------------- activity log
+  function log(entry) {
+    entry.time = new Date();
+    logs.unshift(entry);
+    if (logs.length > 100) logs.pop();
+    renderLog();
+  }
+
+  function renderLog() {
+    var host = $('logList');
+    host.textContent = '';
+    if (!logs.length) { host.appendChild(el('div', { class: 'empty', text: 'No requests yet.' })); return; }
+    logs.forEach(function (l) {
+      var ok = l.status >= 200 && l.status < 300;
+      host.appendChild(el('details', { class: 'log-item' }, [
+        el('summary', null, [
+          el('span', { text: l.time.toLocaleTimeString() }),
+          el('span', { class: ok ? 's-ok' : 's-bad', text: l.status ? String(l.status) : 'failed' }),
+          el('span', { text: l.method + ' ' + l.path }),
+          el('span', { class: 'muted', text: l.ms + ' ms' })
+        ]),
+        el('pre', { text: l.body || l.note || '(empty response)' })
+      ]));
+    });
+  }
+
+  // ---------------------------------------------------------------- API
+  function api(name, vars, body) {
+    var route = cfg.routes[name];
+    var path = buildPath(route.path, vars && vars.key);
+    var base = cfg.base.replace(/\/+$/, '');
+    if (!isAllowedBase(base)) return Promise.reject(new Error('Enter an https server address in the Connection tab.'));
+
+    var headers = { 'Accept': 'application/json' };
+    if (token) headers[cfg.authHeader] = (cfg.authScheme || '') + token;
+    var init = { method: route.method, headers: headers, cache: 'no-store', credentials: 'omit', mode: 'cors' };
+    if (body !== undefined && route.method !== 'GET') {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 12000);
+    init.signal = ctrl.signal;
+    var started = Date.now();
+
+    return fetch(base + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        clearTimeout(timer);
+        var json = null;
+        try { json = text ? JSON.parse(text) : null; } catch (e) {}
+        log({ method: route.method, path: path, status: res.status, ms: Date.now() - started, body: text.slice(0, 600) });
+        return { ok: res.ok, status: res.status, json: json, text: text };
+      });
+    }, function (err) {
+      clearTimeout(timer);
+      var timedOut = err && err.name === 'AbortError';
+      log({ method: route.method, path: path, status: 0, ms: Date.now() - started, note: timedOut ? 'No answer within 12 seconds.' : 'Network or CORS error: the server could not be reached or does not allow this page.' });
+      throw new Error(timedOut ? 'The server did not answer within 12 seconds.' : 'Could not reach the server. Check the address and that the server allows requests from this page (CORS).');
+    });
+  }
+
+  function serverMessage(r) {
+    if (r.json && (r.json.error || r.json.message)) return String(r.json.error || r.json.message);
+    return 'The server answered with HTTP ' + r.status + '.';
+  }
+
+  // ---------------------------------------------------------------- connection state
+  function setConnected(on) {
+    connected = on;
+    $('dot').className = 'dot' + (on ? ' on' : '');
+    $('statusText').textContent = on ? 'Connected' : 'Not connected';
+    $('btnDisconnect').classList.toggle('hidden', !on);
+    renderKeys();
+  }
+
+  function connect() {
+    showMsg('connMsg', 'Connecting...', '');
+    return api('list').then(function (r) {
+      if (r.status === 401 || r.status === 403) {
+        setConnected(false);
+        showMsg('connMsg', 'The server rejected the admin token. Check the token and the header settings.', 'bad');
+        return;
+      }
+      if (!r.ok) {
+        setConnected(false);
+        showMsg('connMsg', serverMessage(r) + ' If the route is different on your server, change it under Server routes.', 'bad');
+        return;
+      }
+      keys = extractList(r.json).map(normalize).filter(function (k) { return k.key; });
+      setConnected(true);
+      showMsg('connMsg', 'Connected. ' + keys.length + ' keys loaded.', 'good');
+      showTab('keys');
+    }, function (err) {
+      setConnected(false);
+      showMsg('connMsg', err.message, 'bad');
+    });
+  }
+
+  function disconnect() {
+    token = '';
+    keys = [];
+    try { sessionStorage.removeItem('nexoraAdminTok'); } catch (e) {}
+    $('cToken').value = '';
+    setConnected(false);
+    toast('Disconnected');
+  }
+
+  function readConnForm() {
+    var base = $('cBase').value.trim();
+    cfg.base = base;
+    cfg.authHeader = $('cHeader').value.trim() || 'Authorization';
+    cfg.authScheme = $('cScheme').value;
+    ROUTE_ORDER.forEach(function (r) {
+      var m = $('rm-' + r), p = $('rp-' + r);
+      if (m && p) {
+        cfg.routes[r].method = m.value;
+        var v = p.value.trim();
+        if (v && v.charAt(0) !== '/') v = '/' + v;
+        cfg.routes[r].path = v || DEFAULTS.routes[r].path;
+      }
+    });
+    var t = $('cToken').value.trim();
+    if (t) token = t;
+    try {
+      if ($('cRemember').checked && token) sessionStorage.setItem('nexoraAdminTok', token);
+      else sessionStorage.removeItem('nexoraAdminTok');
+    } catch (e) {}
+    saveCfg();
+  }
+
+  // ---------------------------------------------------------------- keys view
+  function renderKeys() {
+    var wrap = $('tableWrap');
+    wrap.textContent = '';
+    if (!connected) {
+      wrap.appendChild(el('div', { class: 'empty' }, [
+        el('div', { text: 'Connect to your admin server to see your keys.' }),
+        el('button', { class: 'btn primary', type: 'button', text: 'Open connection settings', on: { click: function () { showTab('conn'); } } })
+      ]));
+      $('count').textContent = '';
+      return;
+    }
+    var q = $('search').value.trim();
+    var f = $('filter').value;
+    var shown = keys.filter(function (k) { return matches(k, q, f); });
+    $('count').textContent = shown.length + ' of ' + keys.length + ' keys';
+    if (!shown.length) {
+      wrap.appendChild(el('div', { class: 'empty', text: keys.length ? 'No keys match this search.' : 'No keys yet. Create one in the New key tab.' }));
+      return;
+    }
+    var head = el('tr', null, ['Key', 'Owner', 'Type', 'Status', 'Device', 'Expires', ''].map(function (h) { return el('th', { text: h }); }));
+    var body = el('tbody');
+    shown.forEach(function (k) {
+      var st = statusOf(k);
+      var actions = el('td', { class: 'actions' });
+      actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Copy', on: { click: function () { copyText(k.key); } } }));
+      if (k.device) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Unbind', on: { click: function () { act('unbind', k, 'Unbind the device from this key? The owner can then sign in on a new device.'); } } }));
+      if (k.revoked) actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Restore', on: { click: function () { act('restore', k, 'Restore this key?'); } } }));
+      else actions.appendChild(el('button', { class: 'btn small', type: 'button', text: 'Revoke', on: { click: function () { act('revoke', k, 'Revoke this key? NEXORA will stop accepting it.'); } } }));
+      actions.appendChild(el('button', { class: 'btn small danger', type: 'button', text: 'Delete', on: { click: function () { act('remove', k, 'Delete this key permanently?'); } } }));
+      body.appendChild(el('tr', null, [
+        el('td', { class: 'keycell', text: k.key }),
+        el('td', { text: k.owner || '' }),
+        el('td', { text: k.type === 'trial' ? 'Trial' : 'License' }),
+        el('td', null, [el('span', { class: 'badge ' + st, text: st.charAt(0).toUpperCase() + st.slice(1) })]),
+        el('td', { class: k.device ? 'keycell' : 'muted', text: k.device ? k.device.slice(0, 12) + (k.device.length > 12 ? '...' : '') : 'Not bound' }),
+        el('td', { class: k.expires || k.lifetime ? '' : 'muted', text: k.expires ? fmtDate(k.expires) : (k.lifetime ? 'Lifetime' : 'No date') }),
+        actions
+      ]));
+    });
+    wrap.appendChild(el('table', null, [el('thead', null, [head]), body]));
+  }
+
+  function act(name, k, question) {
+    if (!window.confirm(question + '\n\n' + k.key)) return;
+    api(name, { key: k.key }, { key: k.key }).then(function (r) {
+      if (r.status === 401 || r.status === 403) { setConnected(false); toast('The admin token was rejected'); showTab('conn'); return; }
+      if (!r.ok) { toast(serverMessage(r)); return; }
+      toast(name === 'remove' ? 'Key deleted' : name === 'revoke' ? 'Key revoked' : name === 'restore' ? 'Key restored' : 'Device unbound');
+      reload();
+    }, function (err) { toast(err.message); });
+  }
+
+  function reload() {
+    return api('list').then(function (r) {
+      if (!r.ok) { toast(serverMessage(r)); return; }
+      keys = extractList(r.json).map(normalize).filter(function (k) { return k.key; });
+      renderKeys();
+    }, function (err) { toast(err.message); });
+  }
+
+  // ---------------------------------------------------------------- create keys
+  function createKeys() {
+    if (!connected) { showMsg('newMsg', 'Connect to your admin server first.', 'bad'); return; }
+    var type = $('nType').value;
+    var owner = $('nOwner').value.trim();
+    var days = parseInt($('nDays').value, 10);
+    var qty = Math.max(1, Math.min(20, parseInt($('nQty').value, 10) || 1));
+    if (type === 'license' && !owner) { showMsg('newMsg', 'Enter the owner name for a license key.', 'bad'); return; }
+    if (type === 'trial' && days === 0) { showMsg('newMsg', 'Trial keys cannot be lifetime. Pick a number of days.', 'bad'); return; }
+
+    var btn = $('btnCreate');
+    btn.disabled = true;
+    showMsg('newMsg', 'Creating ' + qty + (qty === 1 ? ' key...' : ' keys...'), '');
+    lastCreated = [];
+    var failures = 0;
+    var chain = Promise.resolve();
+    for (var i = 0; i < qty; i++) {
+      chain = chain.then(function () {
+        var key = genKey(type);
+        var expiresAt = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
+        var body = { key: key, owner: owner, type: type, keyType: type, days: days > 0 ? days : null, lifetime: days === 0, expiresAt: expiresAt };
+        return api('create', null, body).then(function (r) {
+          if (!r.ok) { failures++; showMsg('newMsg', serverMessage(r), 'bad'); return; }
+          var made = r.json && (r.json.key || r.json.licenseKey) ? String(r.json.key || r.json.licenseKey) : key;
+          lastCreated.push(made);
+        }, function (err) { failures++; showMsg('newMsg', err.message, 'bad'); });
+      });
+    }
+    chain.then(function () {
+      btn.disabled = false;
+      renderCreated();
+      if (lastCreated.length) {
+        showMsg('newMsg', lastCreated.length + (lastCreated.length === 1 ? ' key created.' : ' keys created.') + (failures ? ' ' + failures + ' failed.' : ''), failures ? 'bad' : 'good');
+        reload();
+      }
+    });
+  }
+
+  function renderCreated() {
+    var box = $('created');
+    var list = $('createdList');
+    list.textContent = '';
+    box.classList.toggle('hidden', !lastCreated.length);
+    lastCreated.forEach(function (k) {
+      list.appendChild(el('li', null, [
+        el('span', { text: k }),
+        el('button', { class: 'btn small', type: 'button', text: 'Copy', on: { click: function () { copyText(k); } } })
+      ]));
+    });
+  }
+
+  // ---------------------------------------------------------------- connection form + routes
+  function renderRoutes() {
+    var host = $('routes');
+    host.textContent = '';
+    ROUTE_ORDER.forEach(function (r) {
+      var sel = el('select', { id: 'rm-' + r, 'aria-label': DEFAULTS.routes[r].label + ' method' });
+      METHODS.forEach(function (m) { sel.appendChild(el('option', { value: m, text: m })); });
+      sel.value = cfg.routes[r].method;
+      var inp = el('input', { type: 'text', id: 'rp-' + r, 'aria-label': DEFAULTS.routes[r].label + ' path', autocomplete: 'off', spellcheck: 'false' });
+      inp.value = cfg.routes[r].path;
+      host.appendChild(el('div', { class: 'eprow' }, [el('span', { text: DEFAULTS.routes[r].label }), sel, inp]));
+    });
+  }
+
+  function fillConnForm() {
+    $('cBase').value = cfg.base;
+    $('cHeader').value = cfg.authHeader;
+    $('cScheme').value = cfg.authScheme;
+    $('cRemember').checked = false;
+    try { $('cRemember').checked = !!sessionStorage.getItem('nexoraAdminTok'); } catch (e) {}
+    renderRoutes();
+  }
+
+  // ---------------------------------------------------------------- tabs / theme / wiring
+  function showTab(name) {
+    ['keys', 'new', 'conn', 'log'].forEach(function (t) {
+      $('view-' + t).classList.toggle('hidden', t !== name);
+    });
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', tabs[i].getAttribute('data-tab') === name ? 'true' : 'false');
+    if (name === 'log') renderLog();
+  }
+
+  function init() {
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) {
+      (function (t) { t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); }); })(tabs[i]);
+    }
+    $('btnTheme').addEventListener('click', function () {
+      var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      try { localStorage.setItem('nexoraAdminTheme', dark ? 'dark' : 'light'); } catch (e) {}
+    });
+    $('btnDisconnect').addEventListener('click', disconnect);
+    $('btnConnect').addEventListener('click', function () { readConnForm(); connect(); });
+    $('btnSave').addEventListener('click', function () { readConnForm(); showMsg('connMsg', 'Settings saved in this browser.', 'good'); });
+    $('btnReset').addEventListener('click', function () {
+      cfg.routes = clone(DEFAULTS.routes);
+      saveCfg();
+      renderRoutes();
+      toast('Routes reset');
+    });
+    $('btnRefresh').addEventListener('click', function () { if (connected) reload(); else showTab('conn'); });
+    $('search').addEventListener('input', renderKeys);
+    $('filter').addEventListener('change', renderKeys);
+    $('btnCreate').addEventListener('click', createKeys);
+    $('btnCopyAll').addEventListener('click', function () { copyText(lastCreated.join('\n')); });
+    $('btnClearLog').addEventListener('click', function () { logs = []; renderLog(); });
+    $('nType').addEventListener('change', function () {
+      var trial = $('nType').value === 'trial';
+      var opt = $('nDays').querySelector('option[value="0"]');
+      if (opt) opt.disabled = trial;
+      if (trial && $('nDays').value === '0') $('nDays').value = '7';
+    });
+
+    fillConnForm();
+    renderKeys();
+    renderLog();
+
+    // Restore a token kept for this tab and reconnect quietly.
+    try {
+      var tk = sessionStorage.getItem('nexoraAdminTok');
+      if (tk && isAllowedBase(cfg.base)) {
+        token = tk;
+        connect().then(function () { if (!connected) showTab('conn'); });
+        return;
+      }
+    } catch (e) {}
+    showTab('conn');
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
