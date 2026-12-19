@@ -192,6 +192,15 @@ td.actions .btn { margin-left: 4px; }
           <input type="text" id="cBase" placeholder="https://your-admin-api.example.com" autocomplete="off" spellcheck="false"></div>
         <div style="grid-column: 1 / -1"><label for="cToken">Admin token</label>
           <input type="password" id="cToken" placeholder="Paste your admin token" autocomplete="off"></div>
+        <div style="grid-column: 1 / -1"><label for="cPreset">Token style</label>
+          <select id="cPreset">
+            <option value="">Pick a common style (or fill the two boxes below)</option>
+            <option value="Authorization|Bearer ">Authorization: Bearer your-token</option>
+            <option value="Authorization|">Authorization: your-token (no prefix)</option>
+            <option value="X-Admin-Token|">X-Admin-Token</option>
+            <option value="X-Admin-Key|">X-Admin-Key</option>
+            <option value="X-API-Key|">X-API-Key</option>
+          </select></div>
         <div><label for="cHeader">Token header</label><input type="text" id="cHeader" autocomplete="off" spellcheck="false"></div>
         <div><label for="cScheme">Token prefix</label><input type="text" id="cScheme" autocomplete="off" spellcheck="false" placeholder="Bearer "></div>
       </div>
@@ -501,7 +510,8 @@ td.actions .btn { margin-left: 4px; }
     return api('list').then(function (r) {
       if (r.status === 401 || r.status === 403) {
         setConnected(false);
-        showMsg('connMsg', 'The server rejected the admin token. Check the token and the header settings.', 'bad');
+        var said = r.json && (r.json.error || r.json.message) ? ' It said: "' + String(r.json.error || r.json.message).slice(0, 120) + '".' : '';
+        showMsg('connMsg', 'The server was reached but refused the token (HTTP ' + r.status + ').' + said + ' Open the Activity tab for its full answer, then check the token style above.', 'bad');
         return;
       }
       if (!r.ok) {
@@ -532,7 +542,8 @@ td.actions .btn { margin-left: 4px; }
     var base = $('cBase').value.trim();
     cfg.base = base;
     cfg.authHeader = $('cHeader').value.trim() || 'Authorization';
-    cfg.authScheme = $('cScheme').value;
+    var scheme = $('cScheme').value.trim();
+    cfg.authScheme = scheme ? scheme + ' ' : '';
     ROUTE_ORDER.forEach(function (r) {
       var m = $('rm-' + r), p = $('rp-' + r);
       if (m && p) {
@@ -680,7 +691,7 @@ td.actions .btn { margin-left: 4px; }
   function fillConnForm() {
     $('cBase').value = cfg.base;
     $('cHeader').value = cfg.authHeader;
-    $('cScheme').value = cfg.authScheme;
+    $('cScheme').value = cfg.authScheme.trim();
     $('cRemember').checked = false;
     try { $('cRemember').checked = !!sessionStorage.getItem('nexoraAdminTok'); } catch (e) {}
     renderRoutes();
@@ -726,6 +737,14 @@ td.actions .btn { margin-left: 4px; }
       var opt = $('nDays').querySelector('option[value="0"]');
       if (opt) opt.disabled = trial;
       if (trial && $('nDays').value === '0') $('nDays').value = '7';
+    });
+
+    $('cPreset').addEventListener('change', function () {
+      var v = $('cPreset').value;
+      if (!v) return;
+      var parts = v.split('|');
+      $('cHeader').value = parts[0];
+      $('cScheme').value = (parts[1] || '').trim();
     });
 
     fillConnForm();
